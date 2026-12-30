@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>발표 타이머</title>
+<meta name="description" content="A presentation countdown that changes colour when it is time to wrap up.">
+<style>
+@font-face{font-family:"SUIT";src:url(../fonts/suit-variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;background:#0f3d2e;color:#f4fff8;font:500 17px/1.55 "SUIT","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;display:flex;flex-direction:column}
+main{width:100%;max-width:560px;margin:0 auto;padding:28px 20px 32px;flex:1;display:flex;flex-direction:column;gap:18px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{margin:0;font-size:30px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:48px;padding:0 20px;border:0;border-radius:14px;background:#ffd84d;color:#1c1a05;font-weight:700;cursor:pointer}
+button:active{transform:scale(.98)}
+button.sub{background:#1d5642;color:#f4fff8}
+#lang{min-height:44px;padding:0 14px;font-size:15px}
+:focus-visible{outline:3px solid #ffd84d;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px}.row>*{flex:1 1 auto}
+label{font-weight:700;font-size:15px}
+input,textarea{width:100%;margin-top:6px;padding:12px 14px;border:2px solid #3a7a61;border-radius:14px;background:#0b3024;font-weight:500;font-size:17px}
+textarea{resize:vertical;line-height:1.55}
+.note{margin:0;font-size:14px;color:#bfe3d2}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body{transition:background .4s}body.warn{background:#7a4b00}body.over{background:#8c1d18}
+#time{margin:auto 0;text-align:center;font-size:clamp(88px,30vw,176px);line-height:1;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#bar{height:14px;border-radius:99px;background:rgb(0 0 0/.28);overflow:hidden}#fill{height:100%;background:#ffd84d;width:0}
+#state{text-align:center;font-weight:700;font-size:19px;margin:0}
+.presets button{padding:0 8px}.presets [aria-pressed=true]{background:#f4fff8;color:#0f3d2e}
+</style>
+</head>
+<body>
+<main>
+<header><h1 data-t="title"></h1><button id="lang" class="sub" type="button"></button></header>
+<p id="state" role="status"></p>
+<div id="time" role="timer"></div>
+<div id="bar"><div id="fill"></div></div>
+<div class="row presets" id="presets"></div>
+<label><span data-t="custom"></span><input id="min" type="number" inputmode="numeric" min="1" max="180"></label>
+<div class="row"><button id="go" type="button"></button><button id="reset" class="sub" type="button" data-t="reset"></button></div>
+<p class="note" data-t="note"></p>
+</main>
+<script>
+const T={
+ "ko": {
+  "title": "발표 타이머",
+  "desc": "Presentation timer",
+  "custom": "시간(분)",
+  "reset": "처음으로",
+  "start": "시작",
+  "pause": "멈춤",
+  "resume": "계속",
+  "ready": "준비됐어요",
+  "running": "발표 중",
+  "warn": "마무리할 시간이에요",
+  "over": "시간이 지났어요",
+  "min": "분",
+  "note": "남은 시간이 전체의 20%가 되면 화면이 주황색으로, 끝나면 빨간색으로 바뀝니다. 스페이스바로 시작하고 멈춥니다."
+ },
+ "en": {
+  "title": "Talk Timer",
+  "desc": "A presentation countdown that changes colour when it is time to wrap up.",
+  "custom": "Length (minutes)",
+  "reset": "Reset",
+  "start": "Start",
+  "pause": "Pause",
+  "resume": "Resume",
+  "ready": "Ready",
+  "running": "Speaking",
+  "warn": "Time to wrap up",
+  "over": "Over time",
+  "min": " min",
+  "note": "The screen turns amber when 20% of the time is left and red when time is up. Press the space bar to start or pause."
+ }
+};
+const $=i=>document.getElementById(i);
+let lang=(new URLSearchParams(location.search).get('lang')||(navigator.language||'').slice(0,2))==='ko'?'ko':'en';
+const t=k=>T[lang][k];
+function paintLang(){document.documentElement.lang=lang;document.title=t('title');document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));$('lang').textContent=lang==='ko'?'English':'한국어';render()}
+$('lang').addEventListener('click',()=>{lang=lang==='ko'?'en':'ko';paintLang()});
+let total=5*60,left=total,end=0,tick=0;
+const f=s=>{const a=Math.abs(s);return(s<0?'+':'')+String(Math.floor(a/60)).padStart(2,'0')+':'+String(a%60).padStart(2,'0')};
+function render(){
+ if(end)left=Math.ceil((end-Date.now())/1000);
+ const over=left<=0&&total!==left,warn=!over&&left<=total*.2;
+ document.body.className=over?'over':warn?'warn':'';
+ $('time').textContent=f(left);$('fill').style.width=Math.min(100,100*(total-left)/total)+'%';
+ $('state').textContent=t(over?'over':warn?'warn':end?'running':'ready');
+ $('go').textContent=t(end?'pause':left===total?'start':'resume');
+ $('presets').innerHTML=[3,5,10,15,20].map(m=>`<button type="button" class="sub" data-m="${m}" aria-pressed="${total===m*60}">${m}${t('min')}</button>`).join('');
+}
+function set(m){clearInterval(tick);end=0;total=left=m*60;if(document.activeElement!==$('min'))$('min').value=m;render()}
+function toggle(){if(end){left=Math.ceil((end-Date.now())/1000);end=0;clearInterval(tick)}else{end=Date.now()+left*1000;tick=setInterval(render,200)}render()}
+$('go').addEventListener('click',toggle);$('reset').addEventListener('click',()=>set(total/60));
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)set(+b.dataset.m)});
+$('min').addEventListener('input',e=>{const m=Math.floor(+e.target.value);if(m>=1&&m<=180)set(m)});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.target.closest('button,input')){e.preventDefault();toggle()}});
+$('min').value=5;
+paintLang();
+</script>
+</body>
+</html>

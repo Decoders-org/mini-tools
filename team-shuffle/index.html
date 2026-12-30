@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>조 나누기</title>
+<meta name="description" content="Paste names and split them into random, evenly sized teams.">
+<style>
+@font-face{font-family:"SUIT";src:url(../fonts/suit-variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100dvh;background:#ffe3d6;color:#3b1020;font:500 17px/1.55 "SUIT","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;display:flex;flex-direction:column}
+main{width:100%;max-width:560px;margin:0 auto;padding:28px 20px 32px;flex:1;display:flex;flex-direction:column;gap:18px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{margin:0;font-size:30px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+button,input,textarea,select{font:inherit;color:inherit}
+button{min-height:48px;padding:0 20px;border:0;border-radius:14px;background:#d6295b;color:#ffffff;font-weight:700;cursor:pointer}
+button:active{transform:scale(.98)}
+button.sub{background:#ffc9b5;color:#3b1020}
+#lang{min-height:44px;padding:0 14px;font-size:15px}
+:focus-visible{outline:3px solid #3b1020;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px}.row>*{flex:1 1 auto}
+label{font-weight:700;font-size:15px}
+input,textarea{width:100%;margin-top:6px;padding:12px 14px;border:2px solid #f0a88e;border-radius:14px;background:#fffaf7;font-weight:500;font-size:17px}
+textarea{resize:vertical;line-height:1.55}
+.note{margin:0;font-size:14px;color:#7a3c4a}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+#teams section{padding:14px 16px;border-radius:18px;color:#fff}#teams h2{margin:0 0 4px;font-size:17px}#teams ul{margin:0;padding:0;list-style:none;font-size:18px;font-weight:600}
+#num{max-width:120px}#err{color:#a01030;font-weight:700;margin:0}
+</style>
+</head>
+<body>
+<main>
+<header><h1 data-t="title"></h1><button id="lang" class="sub" type="button"></button></header>
+<label><span data-t="names"></span><textarea id="names" rows="4"></textarea></label>
+<div class="row" style="align-items:end"><label><span data-t="count"></span><br><input id="num" type="number" inputmode="numeric" min="2" max="20" value="3"></label><button id="go" type="button" data-t="go"></button></div>
+<p id="err" role="alert"></p>
+<div id="teams" aria-live="polite"></div>
+<button id="copy" class="sub" type="button" hidden></button>
+<p class="note" data-t="note"></p>
+</main>
+<script>
+const T={
+ "ko": {
+  "title": "조 나누기",
+  "desc": "Team splitter",
+  "names": "이름(쉼표나 줄바꿈으로 구분)",
+  "count": "조 개수",
+  "go": "섞어서 나누기",
+  "team": "조",
+  "copy": "결과 복사",
+  "copied": "복사했어요",
+  "few": "이름이 조 개수보다 많아야 해요.",
+  "num": "조 개수는 2~20 사이로 적어 주세요.",
+  "note": "이름은 이 기기 밖으로 나가지 않습니다. 조별 인원 차이는 최대 한 명입니다."
+ },
+ "en": {
+  "title": "Team Shuffle",
+  "desc": "Paste names and split them into random, evenly sized teams.",
+  "names": "Names (separated by commas or new lines)",
+  "count": "Teams",
+  "go": "Shuffle and split",
+  "team": "Team ",
+  "copy": "Copy result",
+  "copied": "Copied",
+  "few": "You need at least as many names as teams.",
+  "num": "Enter 2 to 20 teams.",
+  "note": "Names never leave this device. Team sizes differ by one person at most."
+ }
+};
+const $=i=>document.getElementById(i);
+let lang=(new URLSearchParams(location.search).get('lang')||(navigator.language||'').slice(0,2))==='ko'?'ko':'en';
+const t=k=>T[lang][k];
+function paintLang(){document.documentElement.lang=lang;document.title=t('title');document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t(e.dataset.t));$('lang').textContent=lang==='ko'?'English':'한국어';render()}
+$('lang').addEventListener('click',()=>{lang=lang==='ko'?'en':'ko';paintLang()});
+let teams=[],err='';const C=['#d6295b','#1f4fbf','#0c7a55','#7a3cc2','#b04a00','#3b1020'];
+const name=i=>lang==='ko'?(i+1)+t('team'):t('team')+(i+1);
+const rnd=n=>{const m=Math.floor(2**32/n)*n,a=new Uint32Array(1);do crypto.getRandomValues(a);while(a[0]>=m);return a[0]%n};
+function render(){$('err').textContent=err?t(err):'';$('copy').hidden=!teams.length;$('copy').textContent=t('copy');
+ $('teams').replaceChildren(...teams.map((g,i)=>{const s=document.createElement('section');s.style.background=C[i%C.length];const h=document.createElement('h2');h.textContent=name(i);const u=document.createElement('ul');g.forEach(n=>{const l=document.createElement('li');l.textContent=n;u.append(l)});s.append(h,u);return s}))}
+$('go').addEventListener('click',()=>{const a=$('names').value.split(/[,\n]/).map(s=>s.trim()).filter(Boolean),n=+$('num').value;teams=[];
+ err=!(Number.isInteger(n)&&n>=2&&n<=20)?'num':a.length<n?'few':'';
+ if(!err){for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}teams=Array.from({length:n},(_,k)=>a.filter((_,i)=>i%n===k))}render()});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(teams.map((g,i)=>name(i)+': '+g.join(', ')).join('\n'));$('copy').textContent=t('copied')}catch{}});
+paintLang();
+</script>
+</body>
+</html>
